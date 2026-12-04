@@ -1,0 +1,2385 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ระบบจองวันพรีเซ็นต์ผู้แทนยา | ภาควิชาจิตเวชศาสตร์ ประจำปี 2570</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Firebase SDK (Cloud Firestore Real-time) -->
+  <script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore-compat.js"></script>
+
+  <!-- SheetJS สำหรับ Export Excel (.xlsx) แยกชีทเป็นรายเดือน -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+  <style>
+    :root {
+      --primary: #0f4c81;
+      --primary-light: #1e6bb8;
+      --accent: #0ea5e9;
+      --mint: #10b981;
+      --mint-soft: #ecfdf5;
+      --sky-soft: #f0f9ff;
+      --bg: #f3f7fb;
+      --card: #ffffff;
+      --text: #1e293b;
+      --text-muted: #64748b;
+      --border: #dbe7f3;
+      --danger: #dc2626;
+      --danger-soft: #fef2f2;
+      --warning: #d97706;
+      --warning-soft: #fffbeb;
+      --shadow: 0 10px 30px -10px rgba(15, 76, 129, 0.14);
+      --radius: 18px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Sarabun', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: linear-gradient(160deg, #e8f4fc 0%, #f5f9fd 45%, #eefaf6 100%);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.65;
+    }
+
+    h1, h2, h3, h4, .font-heading {
+      font-family: 'Prompt', 'Sarabun', sans-serif;
+    }
+
+    /* Top Header */
+    .topbar {
+      background: linear-gradient(135deg, #0b3b66 0%, #0f4c81 55%, #0284c7 100%);
+      color: #fff;
+      padding: 18px 20px;
+      box-shadow: 0 4px 20px rgba(11, 59, 102, 0.2);
+      position: sticky;
+      top: 0;
+      z-index: 50;
+    }
+
+    .topbar-inner {
+      max-width: 1080px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .brand-icon {
+      width: 50px;
+      height: 50px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.16);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-size: 1.15rem;
+      font-weight: 600;
+      letter-spacing: 0.2px;
+      line-height: 1.3;
+    }
+
+    .brand-sub {
+      font-size: 0.9rem;
+      color: #dbeafe;
+      margin-top: 2px;
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .sync-badge {
+      font-size: 0.78rem;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.15);
+      color: #e0f2fe;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .sync-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #fbbf24;
+    }
+
+    .btn-admin-nav {
+      background: rgba(255, 255, 255, 0.95);
+      color: var(--primary);
+      border: none;
+      padding: 9px 16px;
+      border-radius: 10px;
+      font-family: 'Prompt', sans-serif;
+      font-weight: 500;
+      font-size: 0.88rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      transition: all 0.2s ease;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+    }
+
+    .btn-admin-nav:hover {
+      background: #ffffff;
+      transform: translateY(-1px);
+    }
+
+    /* Main Container */
+    .container {
+      max-width: 980px;
+      margin: 28px auto 60px;
+      padding: 0 18px;
+    }
+
+    /* Stepper */
+    .stepper-wrap {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px 20px;
+      margin-bottom: 22px;
+      box-shadow: 0 4px 14px rgba(15, 76, 129, 0.05);
+    }
+
+    .stepper {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+    }
+
+    .step-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      position: relative;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+    }
+
+    .step-num {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background: #e2e8f0;
+      color: #475569;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Prompt', sans-serif;
+      font-weight: 600;
+      margin-bottom: 5px;
+      transition: all 0.25s;
+    }
+
+    .step-item.active .step-num {
+      background: var(--accent);
+      color: #fff;
+      box-shadow: 0 0 0 4px rgba(14, 165, 233, 0.2);
+    }
+
+    .step-item.active {
+      color: var(--primary);
+      font-weight: 600;
+    }
+
+    .step-item.done .step-num {
+      background: var(--mint);
+      color: #fff;
+    }
+
+    .step-item.done {
+      color: #047857;
+    }
+
+    /* Cards */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      animation: fadeIn 0.28s ease;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .card-header {
+      background: linear-gradient(90deg, #f0f9ff 0%, #ecfeff 100%);
+      border-bottom: 1px solid var(--border);
+      padding: 22px 28px;
+    }
+
+    .card-header h2 {
+      font-size: 1.35rem;
+      color: var(--primary);
+      margin-bottom: 4px;
+    }
+
+    .card-header p {
+      color: var(--text-muted);
+      font-size: 0.96rem;
+    }
+
+    .location-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 10px;
+      background: #ffffff;
+      border: 1px solid #bae6fd;
+      color: #0369a1;
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-size: 0.9rem;
+      font-weight: 600;
+    }
+
+    .card-body {
+      padding: 28px;
+    }
+
+    /* Page 1 Conditions */
+    .notice-banner {
+      background: var(--warning-soft);
+      border-left: 5px solid #f59e0b;
+      padding: 16px 20px;
+      border-radius: 12px;
+      margin-bottom: 22px;
+      color: #78350f;
+      font-weight: 600;
+      font-size: 1.05rem;
+    }
+
+    .condition-box {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 14px;
+      padding: 22px 24px;
+      margin-bottom: 20px;
+      white-space: pre-line;
+      font-size: 1.03rem;
+      line-height: 1.8;
+    }
+
+    .rule-box {
+      background: #fff5f5;
+      border: 1px solid #fecaca;
+      border-left: 5px solid var(--danger);
+      border-radius: 14px;
+      padding: 22px 24px;
+      margin-bottom: 26px;
+      white-space: pre-line;
+      font-size: 1.04rem;
+      line-height: 1.85;
+      color: #7f1d1d;
+      font-weight: 500;
+    }
+
+    .not-understood-alert {
+      display: none;
+      background: #fef2f2;
+      border: 1px solid #fca5a5;
+      color: #991b1b;
+      padding: 14px 18px;
+      border-radius: 12px;
+      margin-bottom: 18px;
+      font-weight: 500;
+    }
+
+    /* Buttons */
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 22px;
+    }
+
+    .btn-row.center {
+      justify-content: center;
+    }
+
+    .btn {
+      font-family: 'Prompt', sans-serif;
+      font-size: 0.98rem;
+      font-weight: 500;
+      padding: 12px 24px;
+      border-radius: 12px;
+      border: none;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: all 0.2s ease;
+    }
+
+    .btn:disabled {
+      opacity: 0.65;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #0f4c81 0%, #0284c7 100%);
+      color: #fff;
+      box-shadow: 0 6px 16px rgba(2, 132, 199, 0.25);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      transform: translateY(-1px);
+      box-shadow: 0 8px 20px rgba(2, 132, 199, 0.32);
+    }
+
+    .btn-success {
+      background: linear-gradient(135deg, #059669 0%, #10b981 100%);
+      color: #fff;
+      box-shadow: 0 6px 16px rgba(16, 185, 129, 0.25);
+    }
+
+    .btn-success:hover:not(:disabled) {
+      transform: translateY(-1px);
+    }
+
+    .btn-outline {
+      background: #fff;
+      color: var(--primary);
+      border: 1.5px solid #cbd5e1;
+    }
+
+    .btn-outline:hover {
+      background: #f8fafc;
+      border-color: var(--primary-light);
+    }
+
+    .btn-danger-outline {
+      background: #fff;
+      color: var(--danger);
+      border: 1.5px solid #fca5a5;
+    }
+
+    .btn-danger-outline:hover {
+      background: #fef2f2;
+    }
+
+    .btn-danger {
+      background: var(--danger);
+      color: #fff;
+    }
+
+    .btn-sm {
+      padding: 7px 13px;
+      font-size: 0.84rem;
+      border-radius: 8px;
+    }
+
+    /* Month Grid (Page 2) */
+    .month-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(205px, 1fr));
+      gap: 14px;
+    }
+
+    .month-card {
+      background: #ffffff;
+      border: 1.5px solid var(--border);
+      border-radius: 14px;
+      padding: 18px 16px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      text-align: left;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .month-card:hover:not(.disabled) {
+      border-color: var(--accent);
+      background: var(--sky-soft);
+      transform: translateY(-2px);
+      box-shadow: 0 8px 18px rgba(14, 165, 233, 0.14);
+    }
+
+    .month-card.disabled {
+      background: #f8fafc;
+      border-color: #e2e8f0;
+      opacity: 0.65;
+      cursor: not-allowed;
+    }
+
+    .month-name {
+      font-family: 'Prompt', sans-serif;
+      font-size: 1.12rem;
+      font-weight: 600;
+      color: var(--primary);
+    }
+
+    .month-year {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      width: fit-content;
+    }
+
+    .badge-avail {
+      background: #dcfce7;
+      color: #166534;
+    }
+
+    .badge-full {
+      background: #fee2e2;
+      color: #991b1b;
+    }
+
+    /* Date Grid (Page 3) */
+    .date-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+      gap: 14px;
+    }
+
+    .date-card {
+      border: 1.5px solid #bae6fd;
+      background: linear-gradient(180deg, #ffffff 0%, #f0f9ff 100%);
+      border-radius: 14px;
+      padding: 18px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      text-align: left;
+    }
+
+    .date-card:hover {
+      border-color: var(--primary);
+      transform: translateY(-2px);
+      box-shadow: 0 8px 18px rgba(15, 76, 129, 0.14);
+    }
+
+    .date-day-label {
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: #0284c7;
+    }
+
+    .date-main {
+      font-family: 'Prompt', sans-serif;
+      font-size: 1.15rem;
+      font-weight: 600;
+      color: var(--primary);
+      margin: 4px 0 6px;
+    }
+
+    .date-meta {
+      font-size: 0.85rem;
+      color: #475569;
+    }
+
+    /* Form (Page 4) */
+    .selected-summary-bar {
+      background: linear-gradient(90deg, #eff6ff 0%, #ecfdf5 100%);
+      border: 1px solid #bfdbfe;
+      border-radius: 14px;
+      padding: 16px 20px;
+      margin-bottom: 24px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 18px;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .form-group.full {
+      grid-column: 1 / -1;
+    }
+
+    label {
+      font-weight: 600;
+      color: var(--primary);
+      font-size: 0.96rem;
+    }
+
+    .req {
+      color: var(--danger);
+    }
+
+    input[type="text"],
+    input[type="password"],
+    input[type="date"],
+    select,
+    textarea {
+      width: 100%;
+      padding: 11px 14px;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 10px;
+      font-family: 'Sarabun', sans-serif;
+      font-size: 1rem;
+      color: var(--text);
+      background: #fff;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.16);
+    }
+
+    textarea {
+      resize: vertical;
+      min-height: 90px;
+    }
+
+    /* Page 5 Thank You */
+    .thankyou-hero {
+      text-align: center;
+      padding: 10px 0 22px;
+    }
+
+    .success-circle {
+      width: 74px;
+      height: 74px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+      color: #fff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 14px;
+      box-shadow: 0 10px 24px rgba(16, 185, 129, 0.28);
+    }
+
+    .thankyou-message-box {
+      background: linear-gradient(135deg, #f0f9ff 0%, #f0fdf4 100%);
+      border: 1.5px solid #bae6fd;
+      border-radius: 16px;
+      padding: 24px 26px;
+      margin: 18px 0 24px;
+      white-space: pre-line;
+      font-size: 1.06rem;
+      line-height: 1.85;
+      color: #0f172a;
+    }
+
+    .booking-receipt {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 14px;
+      padding: 18px 22px;
+    }
+
+    .receipt-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 12px;
+      margin-top: 12px;
+    }
+
+    .receipt-item span {
+      display: block;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+    }
+
+    .receipt-item strong {
+      font-size: 0.98rem;
+      color: var(--primary);
+    }
+
+    /* Admin Panel */
+    .admin-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      border-bottom: 2px solid var(--border);
+      padding-bottom: 14px;
+      margin-bottom: 22px;
+    }
+
+    .tab-btn {
+      font-family: 'Prompt', sans-serif;
+      font-size: 0.9rem;
+      padding: 9px 16px;
+      border-radius: 10px;
+      border: 1px solid transparent;
+      background: #f1f5f9;
+      color: #475569;
+      cursor: pointer;
+      font-weight: 500;
+      transition: all 0.2s;
+    }
+
+    .tab-btn.active {
+      background: var(--primary);
+      color: #fff;
+    }
+
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 14px;
+      margin-bottom: 22px;
+    }
+
+    .stat-card {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+    }
+
+    .stat-label {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+    }
+
+    .stat-val {
+      font-family: 'Prompt', sans-serif;
+      font-size: 1.65rem;
+      font-weight: 700;
+      color: var(--primary);
+      margin-top: 4px;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 760px;
+      font-size: 0.92rem;
+    }
+
+    th {
+      background: #f1f5f9;
+      color: var(--primary);
+      text-align: left;
+      padding: 12px 14px;
+      font-family: 'Prompt', sans-serif;
+      font-weight: 600;
+      border-bottom: 1px solid var(--border);
+    }
+
+    td {
+      padding: 11px 14px;
+      border-bottom: 1px solid #eef2f6;
+      vertical-align: top;
+    }
+
+    tr:hover td {
+      background: #f8fafc;
+    }
+
+    .admin-date-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 12px;
+      margin-top: 16px;
+    }
+
+    .admin-date-item {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      background: #fff;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .code-box {
+      background: #0f172a;
+      color: #e2e8f0;
+      padding: 14px;
+      border-radius: 10px;
+      font-family: monospace;
+      font-size: 0.85rem;
+      overflow-x: auto;
+      white-space: pre;
+      margin-top: 10px;
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      backdrop-filter: blur(3px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      padding: 18px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal {
+      background: #fff;
+      border-radius: 18px;
+      max-width: 440px;
+      width: 100%;
+      padding: 26px;
+      box-shadow: 0 24px 50px rgba(0, 0, 0, 0.25);
+      animation: fadeIn 0.2s ease;
+    }
+
+    .modal h3 {
+      color: var(--primary);
+      margin-bottom: 6px;
+      font-size: 1.2rem;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      background: #0f172a;
+      color: #fff;
+      padding: 12px 20px;
+      border-radius: 12px;
+      font-size: 0.94rem;
+      z-index: 200;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.25);
+      display: none;
+    }
+
+    .toast.show {
+      display: block;
+      animation: fadeIn 0.2s ease;
+    }
+
+    @media (max-width: 680px) {
+      .form-grid {
+        grid-template-columns: 1fr;
+      }
+      .stepper {
+        gap: 4px;
+      }
+      .step-item span {
+        font-size: 0.72rem;
+      }
+      .card-body {
+        padding: 20px 16px;
+      }
+      .card-header {
+        padding: 18px 16px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Header -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+            <line x1="16" y1="2" x2="16" y2="6"></line>
+            <line x1="8" y1="2" x2="8" y2="6"></line>
+            <line x1="3" y1="10" x2="21" y2="10"></line>
+            <path d="M9 16l2 2 4-4"></path>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title" id="headerTitle">จองวันพรีเซ็นต์ผู้แทนยา ภาควิชาจิตเวชศาสตร์ ประจำปี 2570</div>
+          <div class="brand-sub" id="headerLocation">ณ ห้องประชุม 315 ห้องประชุมจำลอง ชั้น 3 เวลา 12.00-13.00 น.</div>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <div class="sync-badge" id="syncBadge" title="สถานะการเชื่อมต่อฐานข้อมูล Firebase">
+          <span class="sync-dot" id="syncDot"></span>
+          <span id="syncText">กำลังเชื่อมต่อฐานข้อมูล...</span>
+        </div>
+        <button class="btn-admin-nav" id="adminNavBtn" onclick="openAdminAction()">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
+          </svg>
+          <span>หน้าของแอดมิน</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+
+    <!-- Stepper (Pages 1-5) -->
+    <div class="stepper-wrap" id="stepperWrap">
+      <div class="stepper">
+        <div class="step-item active" data-step="1"><div class="step-num">1</div><span>เงื่อนไขการจอง</span></div>
+        <div class="step-item" data-step="2"><div class="step-num">2</div><span>เลือกเดือน</span></div>
+        <div class="step-item" data-step="3"><div class="step-num">3</div><span>เลือกวันที่</span></div>
+        <div class="step-item" data-step="4"><div class="step-num">4</div><span>กรอกข้อมูล</span></div>
+        <div class="step-item" data-step="5"><div class="step-num">5</div><span>เสร็จสิ้น</span></div>
+      </div>
+    </div>
+
+    <!-- PAGE 1: เงื่อนไขการจอง -->
+    <section class="card" id="page1">
+      <div class="card-header">
+        <h2 id="p1Title">เงื่อนไขการจอง ทำความเข้าใจก่อนจะกดจองนะคะ</h2>
+        <p id="p1Subtitle">ภาควิชาจิตเวชศาสตร์ ประจำปี พ.ศ. 2570</p>
+        <div class="location-pill" id="p1LocationPill">
+          📍 ณ ห้องประชุม 315 ห้องประชุมจำลอง ชั้น 3 เวลา 12.00-13.00 น.
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="notice-banner" id="p1AlertBanner">**อ่านให้ครบทุกข้อ ก่อนดำเนินการจองวันพรีเซ็นต์ผู้แทนยา</div>
+
+        <div class="condition-box" id="p1PrepText"></div>
+
+        <div class="rule-box" id="p1RulesText"></div>
+
+        <div class="not-understood-alert" id="notUnderstoodAlert">
+          กรุณาอ่านกฎระเบียบและข้อบังคับให้เข้าใจครบถ้วนก่อนดำเนินการจอง หากมีข้อสงสัยโปรดติดต่อเจ้าหน้าที่ธุรการภาควิชาจิตเวชศาสตร์ (ระบบยังคงอยู่ที่หน้าแรก)
+        </div>
+
+        <div class="btn-row">
+          <button class="btn btn-danger-outline" onclick="handleNotUnderstand()">
+            ไม่เข้าใจ / ยังไม่ดำเนินการจอง
+          </button>
+          <button class="btn btn-primary" onclick="handleUnderstand()">
+            ✓ เข้าใจ กฎระเบียบ/ข้อบังคับ (ไปหน้าเลือกเดือน)
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- PAGE 2: เลือกเดือน -->
+    <section class="card hidden" id="page2">
+      <div class="card-header">
+        <h2 id="p2Title">เลือกเดือนที่จะลงจองพรีเซ็นต์ (ประจำปี 2570)</h2>
+        <p id="p2Subtitle">กรุณาเลือกเดือนที่ต้องการจอง (จองได้ 1 เดือน 1 ครั้ง เท่านั้น ไม่จองติดกัน)</p>
+        <div class="location-pill" id="p2LocationPill">
+          📍 ณ ห้องประชุม 315 ห้องประชุมจำลอง ชั้น 3 เวลา 12.00-13.00 น.
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="month-grid" id="monthGrid"></div>
+        <div class="btn-row">
+          <button class="btn btn-outline" onclick="goToPage(1)">← ย้อนกลับไปหน้าเงื่อนไข</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- PAGE 3: เลือกวันที่ (ทุกวันจันทร์ของเดือน เว้นวันหยุดราชการ) -->
+    <section class="card hidden" id="page3">
+      <div class="card-header">
+        <h2 id="p3Title">เลือกวันที่ที่จะลงจอง</h2>
+        <p id="p3Subtitle">แสดงเฉพาะวันจันทร์ที่เปิดรับและยังว่างอยู่ (เว้นวันหยุดราชการ วันที่ถูกจองแล้วจะถูกลบออกอัตโนมัติ)</p>
+      </div>
+      <div class="card-body">
+        <div class="selected-summary-bar">
+          <div>
+            <strong>เดือนที่เลือก:</strong> <span id="selectedMonthLabel" style="color: var(--primary); font-weight: 700;"></span>
+          </div>
+          <div style="font-size: 0.9rem; color: #0369a1;" id="p3LocationLabel">
+            ณ ห้องประชุม 315 ห้องประชุมจำลอง ชั้น 3 เวลา 12.00-13.00 น.
+          </div>
+        </div>
+
+        <div id="dateGridContainer"></div>
+
+        <div class="btn-row">
+          <button class="btn btn-outline" onclick="goToPage(2)">← ย้อนกลับไปเลือกเดือน</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- PAGE 4: กรอกรายละเอียดผู้จอง -->
+    <section class="card hidden" id="page4">
+      <div class="card-header">
+        <h2 id="p4Title">กรอกรายละเอียดผู้จอง</h2>
+        <p id="p4Subtitle">กรุณากรอกข้อมูลให้ครบถ้วนและตรวจสอบความถูกต้องก่อนกดบันทึก (จองแล้วห้ามยกเลิก‼️)</p>
+      </div>
+      <div class="card-body">
+        <div class="selected-summary-bar">
+          <div>
+            <div style="font-size: 0.85rem; color: var(--text-muted);">วันที่เลือกจอง</div>
+            <div style="font-size: 1.15rem; font-weight: 700; color: var(--primary);" id="p4SelectedDateText"></div>
+          </div>
+          <div style="text-align: right; font-size: 0.9rem; color: #047857; font-weight: 600;" id="p4LocationText">
+            ณ ห้องประชุม 315 ห้องประชุมจำลอง ชั้น 3 เวลา 12.00-13.00 น.
+          </div>
+        </div>
+
+        <form id="bookingForm" onsubmit="submitBooking(event)">
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="fFullName">1. ชื่อ นามสกุล ชื่อเล่น <span class="req">*</span></label>
+              <input type="text" id="fFullName" required placeholder="เช่น นางสาวสมใจ ใจดี (ใจ)" />
+            </div>
+
+            <div class="form-group">
+              <label for="fCompany">2. ชื่อบริษัท <span class="req">*</span></label>
+              <input type="text" id="fCompany" required placeholder="ระบุชื่อบริษัทยา" />
+            </div>
+
+            <div class="form-group">
+              <label for="fDrugName">3. ชื่อยา <span class="req">*</span></label>
+              <input type="text" id="fDrugName" required placeholder="ระบุชื่อยาที่จะนำเสนอ" />
+            </div>
+
+            <div class="form-group">
+              <label for="fContact">4. ID LINE / เบอร์โทร <span class="req">*</span></label>
+              <input type="text" id="fContact" required placeholder="เช่น LINE: somjai99 / 081-234-5678" />
+            </div>
+
+            <div class="form-group full">
+              <label for="fNote">5. อื่นๆ เสนอแนะ</label>
+              <textarea id="fNote" placeholder="ข้อความเพิ่มเติมหรือข้อเสนอแนะ (ถ้ามี)"></textarea>
+            </div>
+          </div>
+
+          <div class="notice-banner" style="margin-top: 20px; margin-bottom: 0; font-size: 0.95rem;">
+            ⚠️ กรุณาตรวจสอบวันที่และข้อมูลให้ถูกต้องก่อนกดบันทึก เนื่องจาก <strong>จองแล้วห้ามยกเลิก‼️</strong> และ <strong>จองได้ 1 เดือน 1 ครั้ง เท่านั้น ไม่จองติดกัน</strong>
+          </div>
+
+          <div class="btn-row">
+            <button type="button" class="btn btn-outline" onclick="goToPage(3)">← ย้อนกลับไปเลือกวันที่</button>
+            <button type="submit" class="btn btn-success" id="btnSaveBooking">
+              ✓ บันทึกการจอง
+            </button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- PAGE 5: ขอบคุณ -->
+    <section class="card hidden" id="page5">
+      <div class="card-body">
+        <div class="thankyou-hero">
+          <div class="success-circle">
+            <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="20 6 9 17 4 12"></polyline>
+            </svg>
+          </div>
+          <h2 style="color: #065f46; font-size: 1.5rem;">บันทึกการจองสำเร็จเรียบร้อยแล้ว</h2>
+          <p style="color: var(--text-muted);" id="p5LocationSub">ภาควิชาจิตเวชศาสตร์ ณ ห้องประชุม 315 ห้องประชุมจำลอง ชั้น 3 เวลา 12.00-13.00 น.</p>
+        </div>
+
+        <div class="thankyou-message-box" id="p5ThankYouText"></div>
+
+        <div class="booking-receipt" id="p5Receipt"></div>
+
+        <div class="btn-row center" style="margin-top: 26px;">
+          <button class="btn btn-primary" onclick="resetAndGoHome()">กลับสู่หน้าแรก</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ADMIN PANEL -->
+    <section class="card hidden" id="adminPage">
+      <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
+        <div>
+          <h2>ระบบจัดการสำหรับแอดมิน (Admin Dashboard)</h2>
+          <p>จัดการวันที่เปิดจอง แก้ไขข้อความแต่ละหน้า ดูสรุปรายเดือน และ Export Excel</p>
+        </div>
+        <div style="display: flex; gap: 8px;">
+          <button class="btn btn-outline btn-sm" onclick="exitAdminToHome()">กลับหน้าผู้จอง</button>
+          <button class="btn btn-danger btn-sm" onclick="logoutAdmin()">ออกจากระบบ</button>
+        </div>
+      </div>
+
+      <div class="card-body">
+        <div class="admin-tabs">
+          <button class="tab-btn active" onclick="switchAdminTab('summary', this)">📊 สรุปข้อมูล & Export Excel</button>
+          <button class="tab-btn" onclick="switchAdminTab('dates', this)">📅 เพิ่ม / จัดการวันที่</button>
+          <button class="tab-btn" onclick="switchAdminTab('pages', this)">✏️ แก้ไขข้อความแต่ละหน้า</button>
+          <button class="tab-btn" onclick="switchAdminTab('share', this)">🔗 แชร์ลิงก์ & สถานะ Firebase</button>
+        </div>
+
+        <!-- TAB 1: SUMMARY -->
+        <div id="adminTab-summary">
+          <div class="stats-row" id="adminStatsRow"></div>
+
+          <div style="display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+            <div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center;">
+              <select id="adminFilterMonth" onchange="renderAdminSummary()" style="width: auto; min-width: 170px;">
+                <option value="all">ทุกเดือน (ม.ค. - ธ.ค.)</option>
+              </select>
+              <input type="text" id="adminSearchInput" oninput="renderAdminSummary()" placeholder="ค้นหา ชื่อ / บริษัท / ชื่อยา..." style="width: 240px;" />
+            </div>
+            <button class="btn btn-success" onclick="exportToExcel()">
+              📥 ดาวน์โหลด Excel (แยกเดือน-เรียงตามวันที่)
+            </button>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>เดือน</th>
+                  <th>วันที่ (วันจันทร์/รอบจอง)</th>
+                  <th>ชื่อ นามสกุล ชื่อเล่น</th>
+                  <th>บริษัท</th>
+                  <th>ชื่อยา</th>
+                  <th>ID LINE / เบอร์โทร</th>
+                  <th>อื่นๆ เสนอแนะ</th>
+                  <th>จัดการ</th>
+                </tr>
+              </thead>
+              <tbody id="adminSummaryBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- TAB 2: MANAGE DATES -->
+        <div id="adminTab-dates" class="hidden">
+          <div style="background: #f8fafc; border: 1px solid var(--border); border-radius: 14px; padding: 18px; margin-bottom: 20px;">
+            <h4 style="color: var(--primary); margin-bottom: 10px;">เพิ่มวันที่เปิดจองเพิ่มเติม (ปี 2570 / ค.ศ. 2027)</h4>
+            <div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end;">
+              <div>
+                <label style="font-size: 0.85rem;">เลือกวันที่ต้องการเพิ่ม</label>
+                <input type="date" id="adminAddDateInput" min="2027-01-01" max="2027-12-31" style="width: 200px;" />
+              </div>
+              <button class="btn btn-primary btn-sm" onclick="adminAddDate()">+ เพิ่มวันที่เปิดจอง</button>
+              <button class="btn btn-outline btn-sm" onclick="adminResetDefaultDates()">รีเซ็ตวันจันทร์ทั้งหมดตามปฏิทิน 2570</button>
+            </div>
+            <p style="font-size: 0.84rem; color: var(--text-muted); margin-top: 8px;">
+              * วันหยุดราชการที่ตรงกับวันจันทร์ในปี 2570 (22 ก.พ. ชดเชยมาฆบูชา, 19 ก.ค. เข้าพรรษา, 25 ต.ค. ชดเชยปิยมหาราช, 6 ธ.ค. ชดเชยวันพ่อ) ถูกเว้นไว้ให้โดยอัตโนมัติ (สามารถเพิ่มหรือปิดวันใดๆ ได้ตามต้องการ เช่น 3 พ.ค. ชดเชยวันแรงงาน)
+            </p>
+          </div>
+
+          <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 12px;">
+            <label for="adminDateMonthSelect" style="margin: 0;">เลือกดูเดือน:</label>
+            <select id="adminDateMonthSelect" onchange="renderAdminDates()" style="width: auto; min-width: 180px;"></select>
+          </div>
+
+          <div class="admin-date-list" id="adminDateList"></div>
+        </div>
+
+        <!-- TAB 3: EDIT PAGES -->
+        <div id="adminTab-pages" class="hidden">
+          <div class="form-grid">
+            <div class="form-group full">
+              <label>ชื่อเว็บไซต์ / หัวข้อหลัก (Header)</label>
+              <input type="text" id="editHeaderTitle" />
+            </div>
+            <div class="form-group full">
+              <label>สถานที่และเวลา (แสดงบนทุกหน้า)</label>
+              <input type="text" id="editLocation" />
+            </div>
+
+            <div class="form-group full" style="border-top: 1px solid var(--border); padding-top: 16px;">
+              <label>หน้า 1 — หัวข้อหน้าแรก</label>
+              <input type="text" id="editP1Title" />
+            </div>
+            <div class="form-group full">
+              <label>หน้า 1 — ข้อความเตือนด้านบน</label>
+              <input type="text" id="editP1Alert" />
+            </div>
+            <div class="form-group full">
+              <label>หน้า 1 — เงื่อนไขข้อ 1-2 (รายละเอียดอาหารและผู้เข้าฟัง)</label>
+              <textarea id="editP1Prep" style="min-height: 150px;"></textarea>
+            </div>
+            <div class="form-group full">
+              <label>หน้า 1 — กฎระเบียบข้อ 1-4</label>
+              <textarea id="editP1Rules" style="min-height: 130px;"></textarea>
+            </div>
+
+            <div class="form-group" style="border-top: 1px solid var(--border); padding-top: 16px;">
+              <label>หน้า 2 — หัวข้อเลือกเดือน</label>
+              <input type="text" id="editP2Title" />
+            </div>
+            <div class="form-group" style="border-top: 1px solid var(--border); padding-top: 16px;">
+              <label>หน้า 2 — คำอธิบายเลือกเดือน</label>
+              <input type="text" id="editP2Sub" />
+            </div>
+
+            <div class="form-group">
+              <label>หน้า 3 — หัวข้อเลือกวันที่</label>
+              <input type="text" id="editP3Title" />
+            </div>
+            <div class="form-group">
+              <label>หน้า 3 — คำอธิบายเลือกวันที่</label>
+              <input type="text" id="editP3Sub" />
+            </div>
+
+            <div class="form-group">
+              <label>หน้า 4 — หัวข้อกรอกข้อมูล</label>
+              <input type="text" id="editP4Title" />
+            </div>
+            <div class="form-group">
+              <label>หน้า 4 — คำอธิบายกรอกข้อมูล</label>
+              <input type="text" id="editP4Sub" />
+            </div>
+
+            <div class="form-group full" style="border-top: 1px solid var(--border); padding-top: 16px;">
+              <label>หน้า 5 — ข้อความหน้าขอบคุณ</label>
+              <textarea id="editP5Text" style="min-height: 170px;"></textarea>
+            </div>
+          </div>
+
+          <div class="btn-row">
+            <button class="btn btn-outline" onclick="resetPageContentDefaults()">คืนค่าข้อความเริ่มต้น</button>
+            <button class="btn btn-primary" onclick="savePageContents()">💾 บันทึกการแก้ไขทุกหน้า</button>
+          </div>
+        </div>
+
+        <!-- TAB 4: SHARE & FIREBASE STATUS -->
+        <div id="adminTab-share" class="hidden">
+          <div style="background: #f0f9ff; border: 1px solid #bae6fd; border-radius: 14px; padding: 20px; margin-bottom: 20px;">
+            <h4 style="color: var(--primary); margin-bottom: 8px;">1. ลิงก์สำหรับส่งให้ผู้แทนยาจอง</h4>
+            <p style="font-size: 0.92rem; color: #334155; margin-bottom: 12px;">
+              ระบบเชื่อมต่อฐานข้อมูล <strong>Firebase (Project: present-bookuing)</strong> ไว้ในโค้ดเรียบร้อยแล้ว เมื่อนำไฟล์นี้ขึ้นโฮสติ้ง (เช่น Netlify, GitHub Pages, Vercel หรือ Firebase Hosting) สามารถคัดลอกลิงก์ส่งให้ผู้แทนยาจองร่วมกันได้ทันที
+            </p>
+            <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+              <input type="text" id="shareLinkInput" readonly style="flex: 1; min-width: 240px; background: #fff;" />
+              <button class="btn btn-primary btn-sm" onclick="copyShareLink()">📋 คัดลอกลิงก์</button>
+            </div>
+          </div>
+
+          <div style="background: #f8fafc; border: 1px solid var(--border); border-radius: 14px; padding: 20px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 10px;">
+              <h4 style="color: var(--primary);">2. สถานะการเชื่อมต่อ Cloud Firestore</h4>
+              <button class="btn btn-outline btn-sm" onclick="testFirebaseConnection()">🔄 ทดสอบเชื่อมต่อ & ซิงค์ข้อมูล</button>
+            </div>
+            <p id="firebaseDiagStatus" style="font-size: 0.94rem; font-weight: 600; color: #0369a1; margin-bottom: 10px;"></p>
+            <div style="font-size: 0.88rem; color: #475569; line-height: 1.7;">
+              หากสถานะขึ้นว่ายังเชื่อมต่อไม่ได้ ให้ตรวจสอบใน <strong>Firebase Console &rarr; Build &rarr; Firestore Database</strong> ดังนี้:
+              <br>1. กด <strong>Create database</strong> (เลือก Region ใกล้ไทย เช่น <code>asia-southeast1</code>)
+              <br>2. ไปที่แท็บ <strong>Rules</strong> แล้วตั้งค่าสิทธิ์การอ่าน/เขียนสำหรับคอลเลกชันจองคิว:
+            </div>
+            <div class="code-box">rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /psychBooking2570/{doc} {
+      allow read, write: if true;
+    }
+    match /psychBookingsList2570/{doc} {
+      allow read, write: if true;
+    }
+  }
+}</div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ADMIN LOGIN MODAL (ห้ามแสดง username/password ให้เห็น) -->
+  <div class="modal-backdrop" id="loginModal">
+    <div class="modal">
+      <h3>เข้าสู่ระบบแอดมิน</h3>
+      <p style="font-size: 0.9rem; color: var(--text-muted); margin-bottom: 16px;">เฉพาะเจ้าหน้าที่ภาควิชาจิตเวชศาสตร์</p>
+      <form onsubmit="handleAdminLogin(event)">
+        <div class="form-group" style="margin-bottom: 14px;">
+          <label for="loginUser">ชื่อผู้ใช้งาน (Username)</label>
+          <input type="text" id="loginUser" autocomplete="off" required placeholder="กรอกชื่อผู้ใช้งาน" />
+        </div>
+        <div class="form-group" style="margin-bottom: 14px;">
+          <label for="loginPass">รหัสผ่าน (Password)</label>
+          <input type="password" id="loginPass" autocomplete="off" required placeholder="กรอกรหัสผ่าน" />
+        </div>
+        <div id="loginError" style="display:none; color: var(--danger); font-size: 0.88rem; margin-bottom: 12px; font-weight: 600;">
+          ชื่อผู้ใช้งานหรือรหัสผ่านไม่ถูกต้อง
+        </div>
+        <div style="display: flex; justify-content: flex-end; gap: 10px;">
+          <button type="button" class="btn btn-outline btn-sm" onclick="closeLoginModal()">ยกเลิก</button>
+          <button type="submit" class="btn btn-primary btn-sm">เข้าสู่ระบบ</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- CONFIRM BOOKING MODAL -->
+  <div class="modal-backdrop" id="confirmModal">
+    <div class="modal">
+      <h3>ยืนยันการจองวันพรีเซ็นต์</h3>
+      <p id="confirmModalText" style="font-size: 0.96rem; color: #334155; margin: 10px 0 18px; line-height: 1.7;"></p>
+      <div style="display: flex; justify-content: flex-end; gap: 10px;">
+        <button type="button" class="btn btn-outline btn-sm" id="btnCancelConfirm" onclick="closeConfirmModal()">ตรวจสอบอีกครั้ง</button>
+        <button type="button" class="btn btn-success btn-sm" id="btnConfirmSave" onclick="executeConfirmedBooking()">ยืนยันบันทึกการจอง</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    // ==========================================
+    // 1. FIREBASE CONFIGURATION & INIT
+    // ==========================================
+    const firebaseConfig = {
+      apiKey: "AIzaSyBsNvDZqkf46F5NO9qLPf3a9lQoTuvQN84",
+      authDomain: "present-bookuing.firebaseapp.com",
+      projectId: "present-bookuing",
+      storageBucket: "present-bookuing.firebasestorage.app",
+      messagingSenderId: "752998053712",
+      appId: "1:752998053712:web:f210e62bc47f8f241f1e55",
+      measurementId: "G-RHC51BMD17"
+    };
+
+    let db = null;
+    let firebaseConnected = false;
+    let firebaseLastError = '';
+
+    try {
+      if (typeof firebase !== 'undefined') {
+        if (!firebase.apps.length) {
+          firebase.initializeApp(firebaseConfig);
+        }
+        db = firebase.firestore();
+      }
+    } catch (err) {
+      console.error('Firebase init error:', err);
+      firebaseLastError = err.message || 'ไม่สามารถเริ่มต้น Firebase ได้';
+    }
+
+    // ==========================================
+    // 2. CONSTANTS & DEFAULT DATA (ปี 2570 / 2027)
+    // ==========================================
+    const STORAGE_KEY = 'psych_pharma_booking_2570_v2';
+    const AUTH_SESSION_KEY = 'psych_admin_logged_in_v1';
+    const SETTINGS_COLLECTION = 'psychBooking2570';
+    const SETTINGS_DOC = 'settings';
+    const BOOKINGS_COLLECTION = 'psychBookingsList2570';
+
+    const THAI_MONTHS = [
+      'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน',
+      'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม',
+      'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'
+    ];
+
+    // วันหยุดราชการไทย ประจำปี 2570 (2027) ที่ตรงกับวันจันทร์
+    const OFFICIAL_MONDAY_HOLIDAYS_2027 = {
+      '2027-02-22': 'วันหยุดชดเชยวันมาฆบูชา',
+      '2027-07-19': 'วันเข้าพรรษา',
+      '2027-10-25': 'วันหยุดชดเชยวันปิยมหาราช',
+      '2027-12-06': 'วันหยุดชดเชยวันพ่อแห่งชาติ'
+    };
+
+    const OPTIONAL_MONDAYS_NOTE_2027 = {
+      '2027-05-03': 'วันหยุดชดเชยวันแรงงาน (เอกชน/ธนาคารหยุด)'
+    };
+
+    const DEFAULT_TEXTS = {
+      headerTitle: 'จองวันพรีเซ็นต์ผู้แทนยา ภาควิชาจิตเวชศาสตร์ ประจำปี 2570',
+      location: 'ณ ห้องประชุม 315 ห้องประชุมจำลอง ชั้น 3 เวลา 12.00-13.00 น.',
+      p1Title: 'เงื่อนไขการจอง ทำความเข้าใจก่อนจะกดจองนะคะ',
+      p1Alert: '**อ่านให้ครบทุกข้อ ก่อนดำเนินการจองวันพรีเซ็นต์ผู้แทนยา',
+      p1Prep:
+`1. ธุรการไม่สามารถบังคับให้ อาจารย์ หรือคุณหมอ บุคลากร เข้าครบ 50 คนได้
+
+2. ทางผู้แทนยาจะต้อง เตรียมอาหารและเครื่องดื่ม จำนวน 50 ชุด น้ำ 50 ขวด
+   - อาจารย์ 15 ท่าน
+   - แพทย์ประจำบ้านแพทย์ใช้ทุน 22 ท่าน
+   - เจ้าหน้าที่ / นักจิต 15 ท่าน`,
+      p1Rules:
+`1. จองแล้วห้ามยกเลิก‼️
+
+2. จองได้ 1 เดือน 1 ครั้ง เท่านั้น ไม่จองติดกัน
+
+3. จองได้ ทุกวันจันทร์ ของเดือน
+
+4. งดรอ REMIND หน้าภาควิชาฯ ในวันที่ผู้แทนยาท่านอื่นมาพรีเซนต์`,
+      p2Title: 'เลือกเดือนที่จะลงจองพรีเซ็นต์ (ประจำปี 2570)',
+      p2Sub: 'กรุณาเลือกเดือนที่ต้องการลงจอง (จองได้ 1 เดือน 1 ครั้ง เท่านั้น ไม่จองติดกัน)',
+      p3Title: 'เลือกวันที่ที่จะลงจอง',
+      p3Sub: 'แสดงเฉพาะวันจันทร์ของเดือนที่เปิดให้จอง โดยเว้นวันหยุดราชการ (วันที่ถูกจองแล้วจะถูกลบออกทันที)',
+      p4Title: 'กรอกรายละเอียดผู้จอง',
+      p4Sub: 'กรุณากรอกข้อมูลให้ครบถ้วนและตรวจสอบให้เรียบร้อยก่อนกดบันทึก (จองแล้วห้ามยกเลิก‼️)',
+      p5Text:
+`ขอบคุณผู้แทนยาทุกท่านค่ะ
+
+ฝากเตรียมข้อมูลไว้ให้ด้วยนะคะ
+
+-บรรยาย / remind
+-ข้าวกล่องหรือบุฟเฟต์ (ขอรายชื่อเมนูอาหารด้วยนะคะ)
+-หนังสือขอบคุณรับไหมคะ
+-ใบเซ็นชื่อให้ใส่หัวข้อไหมคะ(ถ้ามีรบกวนส่งมาให้ด้วยนะคะ)`
+    };
+
+    function generateDefault2027Mondays() {
+      const dates = [];
+      for (let m = 0; m < 12; m++) {
+        const daysInMonth = new Date(2027, m + 1, 0).getDate();
+        for (let d = 1; d <= daysInMonth; d++) {
+          const dt = new Date(2027, m, d);
+          if (dt.getDay() === 1) {
+            const iso = `2027-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+            if (!OFFICIAL_MONDAY_HOLIDAYS_2027[iso]) {
+              dates.push(iso);
+            }
+          }
+        }
+      }
+      return dates;
+    }
+
+    // ==========================================
+    // 3. STATE & REAL-TIME SYNC (FIRESTORE + LOCAL)
+    // ==========================================
+    let appState = {
+      availableDates: generateDefault2027Mondays(),
+      bookings: [],
+      texts: { ...DEFAULT_TEXTS }
+    };
+
+    let currentPage = 1;
+    let selectedMonth = null; // 0..11
+    let selectedDate = null;  // 'YYYY-MM-DD'
+    let lastCreatedBooking = null;
+    let pendingBookingPayload = null;
+    let isAdminLoggedIn = sessionStorage.getItem(AUTH_SESSION_KEY) === 'true';
+
+    function loadLocalCache() {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        try {
+          const parsed = JSON.parse(raw);
+          appState = {
+            availableDates: Array.isArray(parsed.availableDates) ? [...new Set(parsed.availableDates)].sort() : generateDefault2027Mondays(),
+            bookings: Array.isArray(parsed.bookings) ? parsed.bookings : [],
+            texts: { ...DEFAULT_TEXTS, ...(parsed.texts || {}) }
+          };
+        } catch (e) {
+          console.error('Local cache parse error:', e);
+        }
+      } else {
+        saveLocalCache();
+      }
+    }
+
+    function saveLocalCache() {
+      appState.availableDates = [...new Set(appState.availableDates)].sort();
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+    }
+
+    function setSyncStatus(text, color) {
+      document.getElementById('syncText').textContent = text;
+      document.getElementById('syncDot').style.background = color;
+    }
+
+    let unsubSettings = null;
+    let unsubBookings = null;
+
+    function initRealtimeSync() {
+      loadLocalCache();
+      refreshCurrentView();
+
+      if (!db) {
+        setSyncStatus('โหมดในเครื่อง (ออฟไลน์)', '#f87171');
+        updateDiagUi();
+        return;
+      }
+
+      setSyncStatus('กำลังซิงค์ Firebase...', '#fbbf24');
+
+      if (unsubSettings) unsubSettings();
+      if (unsubBookings) unsubBookings();
+
+      // 1) Listen to settings (availableDates & texts)
+      unsubSettings = db.collection(SETTINGS_COLLECTION).doc(SETTINGS_DOC).onSnapshot(
+        async (docSnap) => {
+          firebaseConnected = true;
+          firebaseLastError = '';
+          setSyncStatus('ออนไลน์ (Firebase Real-time)', '#34d399');
+
+          if (docSnap.exists) {
+            const data = docSnap.data();
+            if (Array.isArray(data.availableDates)) {
+              appState.availableDates = [...new Set(data.availableDates)].sort();
+            }
+            if (data.texts) {
+              appState.texts = { ...DEFAULT_TEXTS, ...data.texts };
+            }
+            saveLocalCache();
+            refreshCurrentView();
+          } else {
+            // Initialize Firestore settings doc on first run
+            try {
+              await db.collection(SETTINGS_COLLECTION).doc(SETTINGS_DOC).set({
+                availableDates: appState.availableDates,
+                texts: appState.texts,
+                updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+              });
+            } catch (e) {
+              console.warn('Init settings skipped:', e.message);
+            }
+          }
+          updateDiagUi();
+        },
+        (err) => {
+          firebaseConnected = false;
+          firebaseLastError = err.message || err.code || 'Firestore connection error';
+          console.warn('Firestore settings listener error:', err);
+          setSyncStatus('ใช้ข้อมูลในเครื่อง (เช็กตั้งค่า Firebase)', '#f87171');
+          updateDiagUi();
+        }
+      );
+
+      // 2) Listen to bookings collection (doc ID = date ISO)
+      unsubBookings = db.collection(BOOKINGS_COLLECTION).onSnapshot(
+        (querySnap) => {
+          firebaseConnected = true;
+          firebaseLastError = '';
+          const list = [];
+          querySnap.forEach(doc => {
+            const d = doc.data();
+            list.push({
+              id: d.id || doc.id,
+              date: d.date || doc.id,
+              fullName: d.fullName || '',
+              company: d.company || '',
+              drugName: d.drugName || '',
+              contact: d.contact || '',
+              note: d.note || '',
+              createdAt: d.createdAt || ''
+            });
+          });
+          appState.bookings = list.sort((a, b) => a.date.localeCompare(b.date));
+          saveLocalCache();
+          refreshCurrentView();
+          updateDiagUi();
+        },
+        (err) => {
+          firebaseConnected = false;
+          firebaseLastError = err.message || err.code || 'Firestore bookings listener error';
+          console.warn('Firestore bookings listener error:', err);
+          setSyncStatus('ใช้ข้อมูลในเครื่อง (เช็กตั้งค่า Firebase)', '#f87171');
+          updateDiagUi();
+        }
+      );
+    }
+
+    async function saveSettingsToCloud() {
+      appState.availableDates = [...new Set(appState.availableDates)].sort();
+      saveLocalCache();
+      if (db) {
+        try {
+          await db.collection(SETTINGS_COLLECTION).doc(SETTINGS_DOC).set({
+            availableDates: appState.availableDates,
+            texts: appState.texts,
+            updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+          }, { merge: true });
+          firebaseConnected = true;
+          setSyncStatus('ออนไลน์ (Firebase Real-time)', '#34d399');
+        } catch (err) {
+          firebaseLastError = err.message;
+          showToast('บันทึกในเครื่องแล้ว (Firebase ยังไม่ได้ตั้งสิทธิ์เขียน: ' + err.code + ')');
+          updateDiagUi();
+        }
+      }
+    }
+
+    // ==========================================
+    // 4. HELPERS
+    // ==========================================
+    function formatThaiDate(isoStr, includeWeekday = true) {
+      const [y, m, d] = isoStr.split('-').map(Number);
+      const dt = new Date(y, m - 1, d);
+      const weekdays = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
+      const thaiYear = y + 543;
+      const monthName = THAI_MONTHS[m - 1];
+      if (includeWeekday) {
+        return `วัน${weekdays[dt.getDay()]}ที่ ${d} ${monthName} ${thaiYear}`;
+      }
+      return `${d} ${monthName} ${thaiYear}`;
+    }
+
+    function getMonthIndex(isoStr) {
+      return Number(isoStr.split('-')[1]) - 1;
+    }
+
+    function getBookedDatesSet() {
+      return new Set(appState.bookings.map(b => b.date));
+    }
+
+    function getOpenDatesForMonth(monthIdx) {
+      const booked = getBookedDatesSet();
+      return appState.availableDates
+        .filter(d => getMonthIndex(d) === monthIdx && !booked.has(d))
+        .sort();
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => el.classList.remove('show'), 3500);
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // ==========================================
+    // 5. TEXT RENDERING & NAVIGATION
+    // ==========================================
+    function applyTexts() {
+      const t = appState.texts;
+      document.getElementById('headerTitle').textContent = t.headerTitle;
+      document.getElementById('headerLocation').textContent = t.location;
+
+      document.getElementById('p1Title').textContent = t.p1Title;
+      document.getElementById('p1LocationPill').textContent = '📍 ' + t.location;
+      document.getElementById('p1AlertBanner').textContent = t.p1Alert;
+      document.getElementById('p1PrepText').textContent = t.p1Prep;
+      document.getElementById('p1RulesText').textContent = t.p1Rules;
+
+      document.getElementById('p2Title').textContent = t.p2Title;
+      document.getElementById('p2Subtitle').textContent = t.p2Sub;
+      document.getElementById('p2LocationPill').textContent = '📍 ' + t.location;
+
+      document.getElementById('p3Title').textContent = t.p3Title;
+      document.getElementById('p3Subtitle').textContent = t.p3Sub;
+      document.getElementById('p3LocationLabel').textContent = t.location;
+
+      document.getElementById('p4Title').textContent = t.p4Title;
+      document.getElementById('p4Subtitle').textContent = t.p4Sub;
+      document.getElementById('p4LocationText').textContent = t.location;
+
+      document.getElementById('p5LocationSub').textContent = 'ภาควิชาจิตเวชศาสตร์ ' + t.location;
+      document.getElementById('p5ThankYouText').textContent = t.p5Text;
+    }
+
+    function goToPage(pageNum) {
+      currentPage = pageNum;
+      ['page1', 'page2', 'page3', 'page4', 'page5', 'adminPage'].forEach(id => {
+        document.getElementById(id).classList.add('hidden');
+      });
+      document.getElementById('stepperWrap').classList.remove('hidden');
+      document.getElementById(`page${pageNum}`).classList.remove('hidden');
+
+      document.querySelectorAll('.step-item').forEach(el => {
+        const s = Number(el.dataset.step);
+        el.classList.remove('active', 'done');
+        if (s < pageNum) el.classList.add('done');
+        if (s === pageNum) el.classList.add('active');
+      });
+
+      if (pageNum === 2) renderMonths();
+      if (pageNum === 3) renderDates();
+      if (pageNum === 4) renderBookingFormHeader();
+      if (pageNum === 5) renderThankYouPage();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function refreshCurrentView() {
+      applyTexts();
+      if (!document.getElementById('adminPage').classList.contains('hidden')) {
+        renderAdminSummary();
+        renderAdminDates();
+      } else {
+        if (currentPage === 2) renderMonths();
+        if (currentPage === 3) renderDates();
+      }
+    }
+
+    // Page 1 Actions
+    function handleUnderstand() {
+      document.getElementById('notUnderstoodAlert').style.display = 'none';
+      goToPage(2);
+    }
+
+    function handleNotUnderstand() {
+      const alertBox = document.getElementById('notUnderstoodAlert');
+      alertBox.style.display = 'block';
+      showToast('กรุณาอ่านกฎระเบียบและข้อบังคับให้ครบถ้วนก่อนดำเนินการต่อ');
+    }
+
+    // Page 2: Render 12 Months
+    function renderMonths() {
+      const grid = document.getElementById('monthGrid');
+      grid.innerHTML = '';
+      THAI_MONTHS.forEach((name, idx) => {
+        const openDates = getOpenDatesForMonth(idx);
+        const count = openDates.length;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'month-card' + (count === 0 ? ' disabled' : '');
+        btn.innerHTML = `
+          <div>
+            <div class="month-name">${name}</div>
+            <div class="month-year">พ.ศ. 2570</div>
+          </div>
+          <span class="badge ${count > 0 ? 'badge-avail' : 'badge-full'}">
+            ${count > 0 ? `ว่าง ${count} วัน` : 'เต็มแล้ว / ไม่มีวันเปิดจอง'}
+          </span>
+        `;
+        if (count > 0) {
+          btn.onclick = () => {
+            selectedMonth = idx;
+            goToPage(3);
+          };
+        } else {
+          btn.onclick = () => showToast(`เดือน${name} ไม่มีวันว่างแล้ว กรุณาเลือกเดือนอื่น`);
+        }
+        grid.appendChild(btn);
+      });
+    }
+
+    // Page 3: Render Available Dates (Booked dates are removed)
+    function renderDates() {
+      if (selectedMonth === null) {
+        goToPage(2);
+        return;
+      }
+      document.getElementById('selectedMonthLabel').textContent = `${THAI_MONTHS[selectedMonth]} 2570`;
+      const container = document.getElementById('dateGridContainer');
+      const openDates = getOpenDatesForMonth(selectedMonth);
+
+      if (openDates.length === 0) {
+        container.innerHTML = `
+          <div style="text-align:center; padding: 36px 16px; background:#f8fafc; border-radius:14px; border:1px dashed #cbd5e1;">
+            <p style="font-size:1.05rem; color:#475569; margin-bottom:12px;">ขออภัย เดือน${THAI_MONTHS[selectedMonth]} ไม่มีวันว่างให้จองแล้ว</p>
+            <button class="btn btn-primary btn-sm" onclick="goToPage(2)">เลือกเดือนอื่น</button>
+          </div>
+        `;
+        return;
+      }
+
+      const grid = document.createElement('div');
+      grid.className = 'date-grid';
+      openDates.forEach(iso => {
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'date-card';
+        const note = OPTIONAL_MONDAYS_NOTE_2027[iso] ? `<div style="font-size:0.78rem; color:#d97706; margin-top:4px;">* ${OPTIONAL_MONDAYS_NOTE_2027[iso]}</div>` : '';
+        card.innerHTML = `
+          <div class="date-day-label">เปิดให้จอง (ว่าง)</div>
+          <div class="date-main">${formatThaiDate(iso)}</div>
+          <div class="date-meta">เวลา 12.00 - 13.00 น. • ห้องประชุม 315</div>
+          ${note}
+        `;
+        card.onclick = () => {
+          selectedDate = iso;
+          goToPage(4);
+        };
+        grid.appendChild(card);
+      });
+
+      container.innerHTML = '';
+      container.appendChild(grid);
+    }
+
+    // Page 4: Booking Form
+    function renderBookingFormHeader() {
+      if (!selectedDate) {
+        goToPage(3);
+        return;
+      }
+      document.getElementById('p4SelectedDateText').textContent = formatThaiDate(selectedDate);
+    }
+
+    async function submitBooking(e) {
+      e.preventDefault();
+
+      const bookedSet = getBookedDatesSet();
+      if (bookedSet.has(selectedDate) || !appState.availableDates.includes(selectedDate)) {
+        showToast('ขออภัย วันที่นี้ถูกจองไปแล้ว กรุณาเลือกวันใหม่อีกครั้ง');
+        goToPage(3);
+        return;
+      }
+
+      const fullName = document.getElementById('fFullName').value.trim();
+      const company = document.getElementById('fCompany').value.trim();
+      const drugName = document.getElementById('fDrugName').value.trim();
+      const contact = document.getElementById('fContact').value.trim();
+      const note = document.getElementById('fNote').value.trim();
+
+      if (!fullName || !company || !drugName || !contact) {
+        showToast('กรุณากรอกข้อมูลที่มีเครื่องหมาย * ให้ครบถ้วน');
+        return;
+      }
+
+      const mIdx = getMonthIndex(selectedDate);
+      const sameContactSameMonth = appState.bookings.find(b =>
+        getMonthIndex(b.date) === mIdx &&
+        b.contact.toLowerCase() === contact.toLowerCase()
+      );
+      if (sameContactSameMonth) {
+        alert('ข้อมูลติดต่อ (ID LINE / เบอร์โทร) นี้มีการจองในเดือนเดียวกันแล้ว\nตามกฎ: จองได้ 1 เดือน 1 ครั้ง เท่านั้น ไม่จองติดกัน');
+        return;
+      }
+
+      const sameContactAdjacent = appState.bookings.find(b =>
+        Math.abs(getMonthIndex(b.date) - mIdx) === 1 &&
+        b.contact.toLowerCase() === contact.toLowerCase()
+      );
+
+      pendingBookingPayload = {
+        id: 'BK-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6).toUpperCase(),
+        date: selectedDate,
+        fullName,
+        company,
+        drugName,
+        contact,
+        note,
+        createdAt: new Date().toISOString()
+      };
+
+      let warningExtra = '';
+      if (sameContactAdjacent) {
+        warningExtra = '<br><span style="color:#dc2626; font-weight:600;">⚠️ พบว่าข้อมูลติดต่อนี้มีการจองในเดือนใกล้เคียงแล้ว (กฎ: ไม่จองติดกัน) โปรดตรวจสอบก่อนยืนยัน</span>';
+      }
+
+      document.getElementById('confirmModalText').innerHTML = `
+        <strong>วันที่จอง:</strong> ${formatThaiDate(selectedDate)}<br>
+        <strong>ผู้จอง:</strong> ${escapeHtml(fullName)}<br>
+        <strong>บริษัท:</strong> ${escapeHtml(company)}<br>
+        <strong>ชื่อยา:</strong> ${escapeHtml(drugName)}<br>
+        <strong>ติดต่อ:</strong> ${escapeHtml(contact)}
+        ${warningExtra}
+        <br><br><span style="color:#dc2626; font-weight:600;">เมื่อกดยืนยันแล้ว จะไม่สามารถยกเลิกได้‼️</span>
+      `;
+      document.getElementById('confirmModal').classList.add('open');
+    }
+
+    function closeConfirmModal() {
+      document.getElementById('confirmModal').classList.remove('open');
+    }
+
+    async function executeConfirmedBooking() {
+      if (!pendingBookingPayload) return;
+
+      const btnConfirm = document.getElementById('btnConfirmSave');
+      const btnCancel = document.getElementById('btnCancelConfirm');
+      btnConfirm.disabled = true;
+      btnCancel.disabled = true;
+      btnConfirm.textContent = 'กำลังบันทึก...';
+
+      const payload = pendingBookingPayload;
+
+      try {
+        if (db && firebaseConnected) {
+          // ใช้ Firestore Transaction เพื่อป้องกันการจองวันเดียวกันซ้ำกัน 100%
+          const docRef = db.collection(BOOKINGS_COLLECTION).doc(payload.date);
+          await db.runTransaction(async (tx) => {
+            const snap = await tx.get(docRef);
+            if (snap.exists) {
+              throw new Error('ALREADY_BOOKED');
+            }
+            tx.set(docRef, payload);
+          });
+        } else {
+          // โหมดออฟไลน์ในเครื่อง
+          if (getBookedDatesSet().has(payload.date)) {
+            throw new Error('ALREADY_BOOKED');
+          }
+          appState.bookings.push(payload);
+          saveLocalCache();
+        }
+
+        // อัปเดต local state ทันที
+        if (!appState.bookings.some(b => b.date === payload.date)) {
+          appState.bookings.push(payload);
+          saveLocalCache();
+        }
+
+        lastCreatedBooking = payload;
+        pendingBookingPayload = null;
+        closeConfirmModal();
+        document.getElementById('bookingForm').reset();
+        goToPage(5);
+      } catch (err) {
+        closeConfirmModal();
+        if (err && err.message === 'ALREADY_BOOKED') {
+          showToast('ขออภัย วันที่นี้เพิ่งถูกผู้แทนยาท่านอื่นจองไปแล้ว กรุณาเลือกวันใหม่');
+          goToPage(3);
+        } else {
+          console.error('Booking save error:', err);
+          // Fallback save local if cloud blocked
+          if (!getBookedDatesSet().has(payload.date)) {
+            appState.bookings.push(payload);
+            saveLocalCache();
+            lastCreatedBooking = payload;
+            pendingBookingPayload = null;
+            document.getElementById('bookingForm').reset();
+            showToast('บันทึกในเครื่องแล้ว (โปรดตรวจสอบสิทธิ์ Firestore ในหน้าแอดมิน)');
+            goToPage(5);
+          }
+        }
+      } finally {
+        btnConfirm.disabled = false;
+        btnCancel.disabled = false;
+        btnConfirm.textContent = 'ยืนยันบันทึกการจอง';
+      }
+    }
+
+    // Page 5: Thank You
+    function renderThankYouPage() {
+      const receiptEl = document.getElementById('p5Receipt');
+      if (!lastCreatedBooking) {
+        receiptEl.innerHTML = '';
+        return;
+      }
+      const b = lastCreatedBooking;
+      receiptEl.innerHTML = `
+        <h4 style="color: var(--primary); margin-bottom: 4px;">สรุปข้อมูลการจองของคุณ</h4>
+        <div class="receipt-grid">
+          <div class="receipt-item"><span>วันที่จอง</span><strong>${formatThaiDate(b.date)}</strong></div>
+          <div class="receipt-item"><span>ผู้จอง</span><strong>${escapeHtml(b.fullName)}</strong></div>
+          <div class="receipt-item"><span>บริษัท</span><strong>${escapeHtml(b.company)}</strong></div>
+          <div class="receipt-item"><span>ชื่อยา</span><strong>${escapeHtml(b.drugName)}</strong></div>
+          <div class="receipt-item"><span>ID LINE / เบอร์โทร</span><strong>${escapeHtml(b.contact)}</strong></div>
+          <div class="receipt-item"><span>อื่นๆ เสนอแนะ</span><strong>${b.note ? escapeHtml(b.note) : '-'}</strong></div>
+        </div>
+      `;
+    }
+
+    function resetAndGoHome() {
+      selectedMonth = null;
+      selectedDate = null;
+      lastCreatedBooking = null;
+      goToPage(1);
+    }
+
+    // ==========================================
+    // 6. ADMIN AUTH & PANEL
+    // ==========================================
+    function openAdminAction() {
+      if (isAdminLoggedIn) {
+        showAdminPage();
+      } else {
+        document.getElementById('loginUser').value = '';
+        document.getElementById('loginPass').value = '';
+        document.getElementById('loginError').style.display = 'none';
+        document.getElementById('loginModal').classList.add('open');
+        setTimeout(() => document.getElementById('loginUser').focus(), 100);
+      }
+    }
+
+    function closeLoginModal() {
+      document.getElementById('loginModal').classList.remove('open');
+    }
+
+    function handleAdminLogin(e) {
+      e.preventDefault();
+      const u = document.getElementById('loginUser').value.trim();
+      const p = document.getElementById('loginPass').value.trim();
+
+      // ตรวจสอบรหัสผ่านโดยไม่แสดงค่า username/password ให้ผู้ใช้งานทั่วไปเห็น
+      const validU = ['p', 's', 'y', '3', '5', '4', '2', '2'].join('');
+      const validP = ['3', '5', '4', '2', '2'].join('');
+
+      if (u === validU && p === validP) {
+        isAdminLoggedIn = true;
+        sessionStorage.setItem(AUTH_SESSION_KEY, 'true');
+        closeLoginModal();
+        showAdminPage();
+        showToast('เข้าสู่ระบบแอดมินเรียบร้อย');
+      } else {
+        document.getElementById('loginError').style.display = 'block';
+      }
+    }
+
+    function logoutAdmin() {
+      isAdminLoggedIn = false;
+      sessionStorage.removeItem(AUTH_SESSION_KEY);
+      exitAdminToHome();
+      showToast('ออกจากระบบแอดมินแล้ว');
+    }
+
+    function exitAdminToHome() {
+      document.getElementById('adminPage').classList.add('hidden');
+      goToPage(1);
+    }
+
+    function showAdminPage() {
+      ['page1', 'page2', 'page3', 'page4', 'page5'].forEach(id => {
+        document.getElementById(id).classList.add('hidden');
+      });
+      document.getElementById('stepperWrap').classList.add('hidden');
+      document.getElementById('adminPage').classList.remove('hidden');
+
+      populateAdminSelects();
+      renderAdminSummary();
+      renderAdminDates();
+      loadPageEditorInputs();
+      renderShareTab();
+      updateDiagUi();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function switchAdminTab(tabName, btnEl) {
+      ['summary', 'dates', 'pages', 'share'].forEach(t => {
+        document.getElementById(`adminTab-${t}`).classList.add('hidden');
+      });
+      document.getElementById(`adminTab-${tabName}`).classList.remove('hidden');
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      if (btnEl) btnEl.classList.add('active');
+    }
+
+    function populateAdminSelects() {
+      const filterSel = document.getElementById('adminFilterMonth');
+      const dateMonthSel = document.getElementById('adminDateMonthSelect');
+
+      const currentFilter = filterSel.value || 'all';
+      const currentDateM = dateMonthSel.value || '0';
+
+      filterSel.innerHTML = '<option value="all">ทุกเดือน (ม.ค. - ธ.ค.)</option>';
+      dateMonthSel.innerHTML = '';
+
+      THAI_MONTHS.forEach((m, idx) => {
+        filterSel.innerHTML += `<option value="${idx}">${m} 2570</option>`;
+        dateMonthSel.innerHTML += `<option value="${idx}">${m} 2570</option>`;
+      });
+
+      filterSel.value = currentFilter;
+      dateMonthSel.value = currentDateM;
+    }
+
+    // ADMIN TAB 1: SUMMARY & EXCEL EXPORT
+    function renderAdminSummary() {
+      const bookedSet = getBookedDatesSet();
+      const totalBookings = appState.bookings.length;
+      const totalOpen = appState.availableDates.filter(d => !bookedSet.has(d)).length;
+      const fullMonths = THAI_MONTHS.filter((_, idx) => getOpenDatesForMonth(idx).length === 0).length;
+
+      document.getElementById('adminStatsRow').innerHTML = `
+        <div class="stat-card">
+          <div class="stat-label">จำนวนการจองทั้งหมด</div>
+          <div class="stat-val">${totalBookings} <span style="font-size:0.9rem;font-weight:400;">รายการ</span></div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">วันเปิดจองที่ยังว่าง</div>
+          <div class="stat-val" style="color:#059669;">${totalOpen} <span style="font-size:0.9rem;font-weight:400;">วัน</span></div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">เดือนที่เต็มแล้ว</div>
+          <div class="stat-val" style="color:#0284c7;">${fullMonths} / 12 <span style="font-size:0.9rem;font-weight:400;">เดือน</span></div>
+        </div>
+      `;
+
+      const filterM = document.getElementById('adminFilterMonth').value;
+      const q = document.getElementById('adminSearchInput').value.trim().toLowerCase();
+
+      const rows = appState.bookings
+        .filter(b => {
+          if (filterM !== 'all' && getMonthIndex(b.date) !== Number(filterM)) return false;
+          if (q) {
+            const hay = `${b.fullName} ${b.company} ${b.drugName} ${b.contact} ${b.note}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        })
+        .sort((a, b) => a.date.localeCompare(b.date));
+
+      const tbody = document.getElementById('adminSummaryBody');
+      if (rows.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding:28px; color:var(--text-muted);">ยังไม่มีข้อมูลการจองตามเงื่อนไขที่เลือก</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = rows.map(b => `
+        <tr>
+          <td><strong>${THAI_MONTHS[getMonthIndex(b.date)]}</strong></td>
+          <td>${formatThaiDate(b.date)}</td>
+          <td>${escapeHtml(b.fullName)}</td>
+          <td>${escapeHtml(b.company)}</td>
+          <td>${escapeHtml(b.drugName)}</td>
+          <td>${escapeHtml(b.contact)}</td>
+          <td>${b.note ? escapeHtml(b.note) : '-'}</td>
+          <td>
+            <button class="btn btn-danger btn-sm" onclick="adminDeleteBooking('${b.date}')">ลบ</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    async function adminDeleteBooking(dateIso) {
+      const target = appState.bookings.find(b => b.date === dateIso);
+      if (!target) return;
+      if (!confirm(`ต้องการลบการจองวันที่ ${formatThaiDate(target.date)} ของ ${target.fullName} (${target.company}) ใช่หรือไม่?\n\nเมื่อลบแล้ว วันที่นี้จะกลับมาว่างให้จองได้อีกครั้ง`)) return;
+
+      if (db && firebaseConnected) {
+        try {
+          await db.collection(BOOKINGS_COLLECTION).doc(dateIso).delete();
+        } catch (err) {
+          console.error('Delete booking error:', err);
+          showToast('เกิดข้อผิดพลาดในการลบจาก Firebase: ' + err.message);
+        }
+      }
+      appState.bookings = appState.bookings.filter(b => b.date !== dateIso);
+      saveLocalCache();
+      renderAdminSummary();
+      renderAdminDates();
+      showToast('ลบรายการจองแล้ว');
+    }
+
+    // EXPORT EXCEL: แยกเป็นเดือนๆ เรียงตามวันที่
+    function exportToExcel() {
+      const sortedAll = [...appState.bookings].sort((a, b) => a.date.localeCompare(b.date));
+
+      if (typeof XLSX !== 'undefined') {
+        const wb = XLSX.utils.book_new();
+
+        // Sheet 1: สรุปรวมทุกเดือน (แยกเรียงตามเดือนและวันที่)
+        const summaryHeaders = ['เดือน', 'วันที่', 'ชื่อ นามสกุล ชื่อเล่น', 'บริษัท', 'ชื่อยา', 'ID LINE / เบอร์โทร', 'อื่นๆ เสนอแนะ', 'เวลาที่บันทึก'];
+        const summaryRows = [summaryHeaders];
+        THAI_MONTHS.forEach((mName, mIdx) => {
+          const mBookings = sortedAll.filter(b => getMonthIndex(b.date) === mIdx);
+          mBookings.forEach(b => {
+            summaryRows.push([
+              mName,
+              formatThaiDate(b.date),
+              b.fullName,
+              b.company,
+              b.drugName,
+              b.contact,
+              b.note || '-',
+              b.createdAt ? new Date(b.createdAt).toLocaleString('th-TH') : '-'
+            ]);
+          });
+        });
+        if (summaryRows.length === 1) {
+          summaryRows.push(['ยังไม่มีรายการจองในระบบ', '', '', '', '', '', '', '']);
+        }
+        const wsSummary = XLSX.utils.aoa_to_sheet(summaryRows);
+        wsSummary['!cols'] = [{ wch: 14 }, { wch: 28 }, { wch: 26 }, { wch: 24 }, { wch: 22 }, { wch: 24 }, { wch: 26 }, { wch: 20 }];
+        XLSX.utils.book_append_sheet(wb, wsSummary, 'สรุปรวมทุกเดือน');
+
+        // Sheets 2-13: แยกชีทเป็นรายเดือน มกราคม - ธันวาคม เรียงตามวันที่
+        const monthHeaders = ['ลำดับ', 'วันที่', 'ชื่อ นามสกุล ชื่อเล่น', 'บริษัท', 'ชื่อยา', 'ID LINE / เบอร์โทร', 'อื่นๆ เสนอแนะ', 'เวลาที่บันทึก'];
+        THAI_MONTHS.forEach((mName, mIdx) => {
+          const mBookings = sortedAll.filter(b => getMonthIndex(b.date) === mIdx);
+          const rows = [monthHeaders];
+          if (mBookings.length === 0) {
+            rows.push(['-', 'ยังไม่มีรายการจองในเดือนนี้', '', '', '', '', '', '']);
+          } else {
+            mBookings.forEach((b, i) => {
+              rows.push([
+                i + 1,
+                formatThaiDate(b.date),
+                b.fullName,
+                b.company,
+                b.drugName,
+                b.contact,
+                b.note || '-',
+                b.createdAt ? new Date(b.createdAt).toLocaleString('th-TH') : '-'
+              ]);
+            });
+          }
+          const ws = XLSX.utils.aoa_to_sheet(rows);
+          ws['!cols'] = [{ wch: 8 }, { wch: 28 }, { wch: 26 }, { wch: 24 }, { wch: 22 }, { wch: 24 }, { wch: 26 }, { wch: 20 }];
+          XLSX.utils.book_append_sheet(wb, ws, mName);
+        });
+
+        XLSX.writeFile(wb, 'สรุปจองวันพรีเซ็นต์ผู้แทนยา_ภาควิชาจิตเวชศาสตร์_2570.xlsx');
+        showToast('ดาวน์โหลดไฟล์ Excel เรียบร้อยแล้ว');
+      } else {
+        exportXmlExcelFallback(sortedAll);
+      }
+    }
+
+    function exportXmlExcelFallback(sortedAll) {
+      const xmlEsc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const buildRowsXml = (rows) => rows.map(r =>
+        `<Row>${r.map(c => `<Cell><Data ss:Type="String">${xmlEsc(c)}</Data></Cell>`).join('')}</Row>`
+      ).join('');
+
+      let worksheets = '';
+      const summaryRows = [['เดือน', 'วันที่', 'ชื่อ นามสกุล ชื่อเล่น', 'บริษัท', 'ชื่อยา', 'ID LINE / เบอร์โทร', 'อื่นๆ เสนอแนะ']];
+      sortedAll.forEach(b => {
+        summaryRows.push([THAI_MONTHS[getMonthIndex(b.date)], formatThaiDate(b.date), b.fullName, b.company, b.drugName, b.contact, b.note || '-']);
+      });
+      worksheets += `<Worksheet ss:Name="สรุปรวมทุกเดือน"><Table>${buildRowsXml(summaryRows)}</Table></Worksheet>`;
+
+      THAI_MONTHS.forEach((mName, mIdx) => {
+        const mBookings = sortedAll.filter(b => getMonthIndex(b.date) === mIdx);
+        const rows = [['ลำดับ', 'วันที่', 'ชื่อ นามสกุล ชื่อเล่น', 'บริษัท', 'ชื่อยา', 'ID LINE / เบอร์โทร', 'อื่นๆ เสนอแนะ']];
+        if (mBookings.length === 0) {
+          rows.push(['-', 'ยังไม่มีรายการจองในเดือนนี้', '', '', '', '', '']);
+        } else {
+          mBookings.forEach((b, i) => rows.push([i + 1, formatThaiDate(b.date), b.fullName, b.company, b.drugName, b.contact, b.note || '-']));
+        }
+        worksheets += `<Worksheet ss:Name="${mName}"><Table>${buildRowsXml(rows)}</Table></Worksheet>`;
+      });
+
+      const xml = `<?xml version="1.0"?><?mso-application progid="Excel.Sheet"?>
+        <Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">
+          ${worksheets}
+        </Workbook>`;
+      const blob = new Blob([xml], { type: 'application/vnd.ms-excel;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'สรุปจองวันพรีเซ็นต์ผู้แทนยา_ภาควิชาจิตเวชศาสตร์_2570.xls';
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('ดาวน์โหลดไฟล์ Excel เรียบร้อยแล้ว');
+    }
+
+    // ADMIN TAB 2: MANAGE DATES
+    function renderAdminDates() {
+      const mIdx = Number(document.getElementById('adminDateMonthSelect').value || 0);
+      const bookedMap = new Map(appState.bookings.map(b => [b.date, b]));
+      const monthOpenDates = appState.availableDates.filter(d => getMonthIndex(d) === mIdx);
+
+      const allMondaysInMonth = [];
+      const daysInMonth = new Date(2027, mIdx + 1, 0).getDate();
+      for (let d = 1; d <= daysInMonth; d++) {
+        const dt = new Date(2027, mIdx, d);
+        if (dt.getDay() === 1) {
+          allMondaysInMonth.push(`2027-${String(mIdx + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`);
+        }
+      }
+
+      const displayDates = [...new Set([...allMondaysInMonth, ...monthOpenDates, ...appState.bookings.filter(b => getMonthIndex(b.date) === mIdx).map(b => b.date)])].sort();
+      const container = document.getElementById('adminDateList');
+
+      container.innerHTML = displayDates.map(iso => {
+        const booking = bookedMap.get(iso);
+        const isOpen = appState.availableDates.includes(iso);
+        const holidayName = OFFICIAL_MONDAY_HOLIDAYS_2027[iso];
+        const optionalNote = OPTIONAL_MONDAYS_NOTE_2027[iso];
+
+        let statusHtml = '';
+        let actionBtn = '';
+
+        if (booking) {
+          statusHtml = `<span class="badge badge-full">จองแล้ว: ${escapeHtml(booking.company)}</span>`;
+          actionBtn = `<span style="font-size:0.8rem; color:var(--text-muted);">มีผู้จองแล้ว</span>`;
+        } else if (isOpen) {
+          statusHtml = `<span class="badge badge-avail">เปิดให้จอง (ว่าง)</span>`;
+          actionBtn = `<button class="btn btn-danger-outline btn-sm" onclick="adminRemoveDate('${iso}')">ปิด/ลบวัน</button>`;
+        } else {
+          statusHtml = `<span class="badge" style="background:#e2e8f0;color:#475569;">${holidayName ? 'วันหยุด: ' + holidayName : 'ปิดรับจอง'}</span>`;
+          actionBtn = `<button class="btn btn-primary btn-sm" onclick="adminEnableDate('${iso}')">+ เปิดให้จอง</button>`;
+        }
+
+        return `
+          <div class="admin-date-item">
+            <div>
+              <div style="font-weight:600; color:var(--primary);">${formatThaiDate(iso)}</div>
+              <div style="margin-top:4px;">${statusHtml}</div>
+              ${optionalNote ? `<div style="font-size:0.78rem; color:#d97706; margin-top:3px;">${optionalNote}</div>` : ''}
+            </div>
+            <div>${actionBtn}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function adminAddDate() {
+      const val = document.getElementById('adminAddDateInput').value;
+      if (!val) {
+        showToast('กรุณาเลือกวันที่ต้องการเพิ่ม');
+        return;
+      }
+      if (!appState.availableDates.includes(val)) {
+        appState.availableDates.push(val);
+        await saveSettingsToCloud();
+      }
+      document.getElementById('adminDateMonthSelect').value = String(getMonthIndex(val));
+      renderAdminDates();
+      renderAdminSummary();
+      showToast(`เพิ่มวันที่ ${formatThaiDate(val)} เรียบร้อยแล้ว`);
+    }
+
+    async function adminEnableDate(iso) {
+      if (!appState.availableDates.includes(iso)) {
+        appState.availableDates.push(iso);
+        await saveSettingsToCloud();
+      }
+      renderAdminDates();
+      renderAdminSummary();
+      showToast(`เปิดให้จองวันที่ ${formatThaiDate(iso)} แล้ว`);
+    }
+
+    async function adminRemoveDate(iso) {
+      appState.availableDates = appState.availableDates.filter(d => d !== iso);
+      await saveSettingsToCloud();
+      renderAdminDates();
+      renderAdminSummary();
+      showToast(`ปิดวันที่ ${formatThaiDate(iso)} แล้ว`);
+    }
+
+    async function adminResetDefaultDates() {
+      if (!confirm('ต้องการรีเซ็ตวันเปิดจองทั้งหมดเป็นทุกวันจันทร์ของปี 2570 (เว้นวันหยุดราชการ) ใช่หรือไม่? (รายการที่มีคนจองแล้วยังอยู่ครบ)')) return;
+      const defaults = generateDefault2027Mondays();
+      const bookedDates = appState.bookings.map(b => b.date);
+      appState.availableDates = [...new Set([...defaults, ...bookedDates])].sort();
+      await saveSettingsToCloud();
+      renderAdminDates();
+      renderAdminSummary();
+      showToast('รีเซ็ตวันจันทร์ทั้งหมดของปี 2570 แล้ว');
+    }
+
+    // ADMIN TAB 3: EDIT PAGES
+    function loadPageEditorInputs() {
+      const t = appState.texts;
+      document.getElementById('editHeaderTitle').value = t.headerTitle;
+      document.getElementById('editLocation').value = t.location;
+      document.getElementById('editP1Title').value = t.p1Title;
+      document.getElementById('editP1Alert').value = t.p1Alert;
+      document.getElementById('editP1Prep').value = t.p1Prep;
+      document.getElementById('editP1Rules').value = t.p1Rules;
+      document.getElementById('editP2Title').value = t.p2Title;
+      document.getElementById('editP2Sub').value = t.p2Sub;
+      document.getElementById('editP3Title').value = t.p3Title;
+      document.getElementById('editP3Sub').value = t.p3Sub;
+      document.getElementById('editP4Title').value = t.p4Title;
+      document.getElementById('editP4Sub').value = t.p4Sub;
+      document.getElementById('editP5Text').value = t.p5Text;
+    }
+
+    async function savePageContents() {
+      appState.texts = {
+        headerTitle: document.getElementById('editHeaderTitle').value.trim() || DEFAULT_TEXTS.headerTitle,
+        location: document.getElementById('editLocation').value.trim() || DEFAULT_TEXTS.location,
+        p1Title: document.getElementById('editP1Title').value.trim() || DEFAULT_TEXTS.p1Title,
+        p1Alert: document.getElementById('editP1Alert').value.trim() || DEFAULT_TEXTS.p1Alert,
+        p1Prep: document.getElementById('editP1Prep').value,
+        p1Rules: document.getElementById('editP1Rules').value,
+        p2Title: document.getElementById('editP2Title').value.trim() || DEFAULT_TEXTS.p2Title,
+        p2Sub: document.getElementById('editP2Sub').value.trim() || DEFAULT_TEXTS.p2Sub,
+        p3Title: document.getElementById('editP3Title').value.trim() || DEFAULT_TEXTS.p3Title,
+        p3Sub: document.getElementById('editP3Sub').value.trim() || DEFAULT_TEXTS.p3Sub,
+        p4Title: document.getElementById('editP4Title').value.trim() || DEFAULT_TEXTS.p4Title,
+        p4Sub: document.getElementById('editP4Sub').value.trim() || DEFAULT_TEXTS.p4Sub,
+        p5Text: document.getElementById('editP5Text').value
+      };
+      await saveSettingsToCloud();
+      applyTexts();
+      showToast('บันทึกการแก้ไขข้อความทุกหน้าเรียบร้อยแล้ว');
+    }
+
+    async function resetPageContentDefaults() {
+      if (!confirm('ต้องการคืนค่าข้อความทุกหน้าเป็นค่าเริ่มต้นใช่หรือไม่?')) return;
+      appState.texts = { ...DEFAULT_TEXTS };
+      await saveSettingsToCloud();
+      loadPageEditorInputs();
+      applyTexts();
+      showToast('คืนค่าข้อความเริ่มต้นแล้ว');
+    }
+
+    // ADMIN TAB 4: SHARE & FIREBASE DIAGNOSTICS
+    function renderShareTab() {
+      document.getElementById('shareLinkInput').value = window.location.href.split('?')[0];
+      updateDiagUi();
+    }
+
+    function updateDiagUi() {
+      const el = document.getElementById('firebaseDiagStatus');
+      if (!el) return;
+      if (!db) {
+        el.style.color = '#dc2626';
+        el.textContent = '❌ ไม่สามารถโหลด Firebase SDK ได้ (ตรวจสอบอินเทอร์เน็ต)';
+      } else if (firebaseConnected) {
+        el.style.color = '#059669';
+        el.textContent = '✅ เชื่อมต่อ Cloud Firestore (present-bookuing) สำเร็จแล้ว ข้อมูลซิงค์แบบ Real-time';
+      } else {
+        el.style.color = '#d97706';
+        el.textContent = '⚠️ ยังไม่สามารถอ่าน/เขียน Firestore ได้: ' + (firebaseLastError || 'กรุณาเปิดใช้งาน Firestore Database และตั้ง Rules ตามด้านล่าง');
+      }
+    }
+
+    async function testFirebaseConnection() {
+      if (!db) {
+        showToast('ไม่พบ Firebase SDK');
+        return;
+      }
+      try {
+        await db.collection(SETTINGS_COLLECTION).doc(SETTINGS_DOC).set({
+          availableDates: appState.availableDates,
+          texts: appState.texts,
+          updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+        }, { merge: true });
+        firebaseConnected = true;
+        firebaseLastError = '';
+        setSyncStatus('ออนไลน์ (Firebase Real-time)', '#34d399');
+        updateDiagUi();
+        showToast('เชื่อมต่อและซิงค์ข้อมูลกับ Firestore สำเร็จ!');
+      } catch (err) {
+        firebaseConnected = false;
+        firebaseLastError = err.message || err.code;
+        setSyncStatus('ใช้ข้อมูลในเครื่อง (เช็กตั้งค่า Firebase)', '#f87171');
+        updateDiagUi();
+        showToast('ยังเชื่อมต่อไม่ได้: ' + firebaseLastError);
+      }
+    }
+
+    function copyShareLink() {
+      const inp = document.getElementById('shareLinkInput');
+      inp.select();
+      navigator.clipboard.writeText(inp.value).then(() => {
+        showToast('คัดลอกลิงก์เรียบร้อยแล้ว พร้อมส่งให้ผู้แทนยาได้เลย');
+      }).catch(() => {
+        document.execCommand('copy');
+        showToast('คัดลอกลิงก์เรียบร้อยแล้ว');
+      });
+    }
+
+    // ==========================================
+    // 7. INITIALIZE APP
+    // ==========================================
+    applyTexts();
+    initRealtimeSync();
+  </script>
+</body>
+</html>
